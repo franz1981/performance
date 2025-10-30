@@ -1,5 +1,7 @@
 package org.jboss.narayana.stm;
 
+import com.arjuna.ats.arjuna.common.ObjectStoreEnvironmentBean;
+import com.arjuna.common.internal.util.propertyservice.BeanPopulator;
 import com.arjuna.ats.arjuna.AtomicAction;
 import org.jboss.stm.Container;
 import org.jboss.stm.annotations.Optimistic;
@@ -14,9 +16,8 @@ import org.openjdk.jmh.annotations.OutputTimeUnit;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.Warmup;
-import org.openjdk.jmh.infra.Blackhole;
 
-import java.util.Random;
+import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 public class STMBenchmark {
@@ -57,14 +58,20 @@ public class STMBenchmark {
         Container<Sample> theContainer;
         Sample obj1;
         Sample obj2;
-        Random rand;
+        SplittableRandom rand;
+        int a;
+        int b;
 
-        @Setup(Level.Invocation)
+        @Setup(Level.Iteration)
         public void doSetup() {
+            BeanPopulator.getDefaultInstance(ObjectStoreEnvironmentBean.class).setObjectStoreDir("/tmp/stm-benchmark-store");
+            rand = new SplittableRandom(42);
             theContainer = new Container<Sample>();
             obj1 = theContainer.create(new SampleLockable(10));
             obj2 = theContainer.create(new SampleLockable(10));
-            rand = new Random();
+            // not thread safe, reproducible and fast enough (fingers crossed!)
+            a = 1;
+            b = 2;
         }
     }
 
@@ -103,10 +110,7 @@ public class STMBenchmark {
     @Fork(2)
     @Warmup(iterations = 10, time = 1, timeUnit = TimeUnit.SECONDS)
     @Measurement(iterations = 10, time = 1, timeUnit = TimeUnit.SECONDS)
-    public void baseLineBenchmark(Blackhole blackhole) {
-        int a = 1;
-        int b = 2;
-        int sum = a + b;
-        blackhole.consume(sum);
+    public int baseLineBenchmark(BenchmarkState state) {
+        return state.a + state.b;
     }
 }
